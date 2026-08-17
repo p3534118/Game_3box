@@ -1,0 +1,21 @@
+# Документы Word — не входят в репозиторий
+*.docx
+~$*.docx
+~$*.doc
+
+# Внутренняя инструкция — не входит в репозиторий
+GUIDE.md
+
+# Логи
+*.log
+
+# Системные файлы Windows
+Thumbs.db
+desktop.ini
+
+# IDE
+.vscode/
+.idea/
+
+# Node (на будущее)
+node_modules/

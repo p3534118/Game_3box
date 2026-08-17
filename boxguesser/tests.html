@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BoxGuesser — Тесты</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'Segoe UI', system-ui, monospace;
+      background: #0d1117;
+      color: #c9d1d9;
+      padding: 32px 24px;
+    }
+    h1 { font-size: 1.5rem; margin-bottom: 4px; color: #ffd200; }
+    .subtitle { color: #8b949e; margin-bottom: 20px; font-size: 0.9rem; }
+    .summary {
+      background: #161b22;
+      border: 1px solid #30363d;
+      border-radius: 8px;
+      padding: 16px 20px;
+      margin-bottom: 20px;
+      display: flex; gap: 28px; flex-wrap: wrap;
+    }
+    .summary-item { display: flex; flex-direction: column; }
+    .summary-item .label { font-size: 0.75rem; text-transform: uppercase; color: #8b949e; letter-spacing: 0.5px; }
+    .summary-item .value { font-size: 1.6rem; font-weight: 700; }
+    .summary-item .value.pass { color: #2ea043; }
+    .summary-item .value.fail { color: #f85149; }
+    .summary-item .value.total { color: #58a6ff; }
+    .suite {
+      background: #161b22;
+      border: 1px solid #30363d;
+      border-radius: 8px;
+      margin-bottom: 14px;
+      overflow: hidden;
+    }
+    .suite-header {
+      padding: 12px 16px;
+      font-weight: 600;
+      cursor: pointer;
+      user-select: none;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .suite-header.pass { background: #04260f; border-bottom: 1px solid #2ea043; }
+    .suite-header.fail { background: #260507; border-bottom: 1px solid #f85149; }
+    .suite-header .badge {
+      font-size: 0.75rem;
+      padding: 2px 10px;
+      border-radius: 12px;
+      font-weight: 600;
+    }
+    .suite-header.pass .badge { background: #2ea043; color: #fff; }
+    .suite-header.fail .badge { background: #f85149; color: #fff; }
+    .suite-body { padding: 0; }
+    .test-row {
+      padding: 8px 16px 8px 20px;
+      border-bottom: 1px solid #21262d;
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 0.88rem;
+      gap: 12px;
+    }
+    .test-row:last-child { border-bottom: none; }
+    .test-row .label { flex: 1; }
+    .test-row .status {
+      font-weight: 600;
+      padding: 2px 10px;
+      border-radius: 10px;
+      font-size: 0.78rem;
+      white-space: nowrap;
+    }
+    .test-row .status.pass { background: #2ea04322; color: #2ea043; }
+    .test-row .status.fail { background: #f8514922; color: #f85149; }
+    .test-row .detail {
+      font-size: 0.8rem;
+      color: #8b949e;
+      max-width: 360px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    @media (max-width: 600px) {
+      body { padding: 16px 12px; }
+      .test-row { flex-wrap: wrap; }
+      .test-row .detail { max-width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <h1>BoxGuesser — Unit Tests</h1>
+  <p class="subtitle">Автоматические тесты игровой логики</p>
+
+  <div class="summary" id="summary">
+    <div class="summary-item">
+      <span class="label">Всего</span>
+      <span class="value total" id="totalCount">0</span>
+    </div>
+    <div class="summary-item">
+      <span class="label">Пройдено</span>
+      <span class="value pass" id="passCount">0</span>
+    </div>
+    <div class="summary-item">
+      <span class="label">Провалено</span>
+      <span class="value fail" id="failCount">0</span>
+    </div>
+  </div>
+
+  <div id="suites"></div>
+
+  <script src="game.js"></script>
+  <script>
+    const TestRunner = {
+      suites: [],
+      total: 0, passed: 0, failed: 0,
+
+      suite(name, fn) {
+        const suiteObj = { name, tests: [] };
+        this.suites.push(suiteObj);
+        const ctx = {
+          test(name, fn) {
+            suiteObj.tests.push({ name, fn });
+          },
+          assertEqual(actual, expected, msg) {
+            const pass = actual === expected;
+            if (!pass) {
+              throw new Error(`${msg || ''} expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);
+            }
+          },
+          assertDeepEqual(actual, expected, msg) {
+            const pass = JSON.stringify(actual) === JSON.stringify(expected);
+            if (!pass) {
+              throw new Error(`${msg || ''} expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);
+            }
+          },
+          assertTrue(value, msg) {
+            if (!value) throw new Error(msg || 'expected true');
+          },
+        };
+        fn(ctx);
+      },
+
+      run() {
+        for (const suite of this.suites) {
+          for (const test of suite.tests) {
+            this.total++;
+            try {
+              test.fn();
+              test.status = 'pass';
+              this.passed++;
+            } catch (e) {
+              test.status = 'fail';
+              test.error = e.message;
+              this.failed++;
+            }
+          }
+        }
+        this.render();
+      },
+
+      render() {
+        document.getElementById('totalCount').textContent = this.total;
+        document.getElementById('passCount').textContent = this.passed;
+        document.getElementById('failCount').textContent = this.failed;
+
+        const container = document.getElementById('suites');
+        container.innerHTML = '';
+
+        for (const suite of this.suites) {
+          const allPass = suite.tests.every(t => t.status === 'pass');
+          const div = document.createElement('div');
+          div.className = 'suite';
+
+          const header = document.createElement('div');
+          header.className = `suite-header ${allPass ? 'pass' : 'fail'}`;
+          header.innerHTML = `
+            <span>${suite.name}</span>
+            <span class="badge">${suite.tests.filter(t => t.status === 'pass').length}/${suite.tests.length}</span>
+          `;
+          div.appendChild(header);
+
+          const body = document.createElement('div');
+          body.className = 'suite-body';
+          for (const test of suite.tests) {
+            const row = document.createElement('div');
+            row.className = 'test-row';
+            row.innerHTML = `
+              <span class="label">${test.name}</span>
+              ${test.status === 'pass'
+                ? '<span class="status pass">✓ PASS</span>'
+                : `<span class="status fail">✗ FAIL</span><span class="detail">${test.error || ''}</span>`
+              }
+            `;
+            body.appendChild(row);
+          }
+          div.appendChild(body);
+          container.appendChild(div);
+        }
+      }
+    };
+  </script>
+
+  <script>
+    // ===================== UNIT TESTS =====================
+
+    const { checkGuess, isWon, generateSecret, MAX_DIGIT, MIN_DIGIT, BOX_COUNT, MAX_SCORE, rand } = Game;
+
+    // ---- checkGuess ----
+    TestRunner.suite('checkGuess — точные совпадения (GREEN)', t => {
+      t.test('все три совпали', () => {
+        const r = checkGuess([2, 4, 1], [2, 4, 1]);
+        t.assertDeepEqual(r.results, ['green', 'green', 'green']);
+        t.assertDeepEqual(r.deltas, [1, 1, 1]);
+      });
+
+      t.test('одно совпадение на первой позиции', () => {
+        const r = checkGuess([2, 5, 5], [2, 4, 1]);
+        t.assertDeepEqual(r.results, ['green', 'red', 'red']);
+        t.assertDeepEqual(r.deltas, [1, -1, -1]);
+      });
+
+      t.test('одно совпадение на последней позиции', () => {
+        const r = checkGuess([5, 5, 1], [2, 4, 1]);
+        t.assertDeepEqual(r.results, ['red', 'red', 'green']);
+        t.assertDeepEqual(r.deltas, [-1, -1, 1]);
+      });
+    });
+
+    TestRunner.suite('checkGuess — неверная позиция (ORANGE)', t => {
+      t.test('все три не на своих местах (циклический сдвиг)', () => {
+        const r = checkGuess([4, 1, 2], [2, 4, 1]);
+        t.assertDeepEqual(r.results, ['orange', 'orange', 'orange']);
+        t.assertDeepEqual(r.deltas, [0, 0, 0]);
+      });
+
+      t.test('одно ORANGE, остальные RED', () => {
+        const r = checkGuess([4, 5, 5], [2, 4, 1]);
+        t.assertDeepEqual(r.results, ['orange', 'red', 'red']);
+        t.assertDeepEqual(r.deltas, [0, -1, -1]);
+      });
+
+      t.test('смешанный: GREEN + ORANGE + RED', () => {
+        const r = checkGuess([1, 4, 3], [2, 4, 1]);
+        t.assertDeepEqual(r.results, ['orange', 'green', 'red']);
+        t.assertDeepEqual(r.deltas, [0, 1, -1]);
+      });
+
+      t.test('ORANGE когда число существует, но GREEN на той же цифре занял', () => {
+        const r = checkGuess([2, 2, 2], [2, 2, 5]);
+        t.assertDeepEqual(r.results, ['green', 'green', 'red']);
+        t.assertDeepEqual(r.deltas, [1, 1, -1]);
+      });
+    });
+
+    TestRunner.suite('checkGuess — полностью неверно (RED)', t => {
+      t.test('все RED — ни одного совпадения', () => {
+        const r = checkGuess([5, 5, 5], [2, 4, 1]);
+        t.assertDeepEqual(r.results, ['red', 'red', 'red']);
+        t.assertDeepEqual(r.deltas, [-1, -1, -1]);
+      });
+
+      t.test('все RED при secret с дубликатами', () => {
+        const r = checkGuess([3, 3, 3], [2, 2, 5]);
+        t.assertDeepEqual(r.results, ['red', 'red', 'red']);
+        t.assertDeepEqual(r.deltas, [-1, -1, -1]);
+      });
+    });
+
+    TestRunner.suite('checkGuess — дубликаты (крайние случаи)', t => {
+      t.test('secret=[2,2,2], guess=[2,2,2] — все GREEN', () => {
+        const r = checkGuess([2, 2, 2], [2, 2, 2]);
+        t.assertDeepEqual(r.results, ['green', 'green', 'green']);
+        t.assertDeepEqual(r.deltas, [1, 1, 1]);
+      });
+
+      t.test('secret=[1,1,2], guess=[1,2,1] — GREEN+ORANGE+ORANGE', () => {
+        const r = checkGuess([1, 2, 1], [1, 1, 2]);
+        t.assertDeepEqual(r.results, ['green', 'orange', 'orange']);
+        t.assertDeepEqual(r.deltas, [1, 0, 0]);
+      });
+
+      t.test('secret=[3,3,5], guess=[3,5,3] — GREEN+ORANGE+ORANGE', () => {
+        const r = checkGuess([3, 5, 3], [3, 3, 5]);
+        t.assertDeepEqual(r.results, ['green', 'orange', 'orange']);
+        t.assertDeepEqual(r.deltas, [1, 0, 0]);
+      });
+
+      t.test('secret=[2,2,4], guess=[2,4,2] — GREEN+ORANGE+ORANGE', () => {
+        const r = checkGuess([2, 4, 2], [2, 2, 4]);
+        t.assertDeepEqual(r.results, ['green', 'orange', 'orange']);
+        t.assertDeepEqual(r.deltas, [1, 0, 0]);
+      });
+
+      t.test('secret=[2,2,5], guess=[5,2,2] — GREEN+ORANGE+ORANGE', () => {
+        const r = checkGuess([5, 2, 2], [2, 2, 5]);
+        t.assertDeepEqual(r.results, ['orange', 'green', 'orange']);
+        t.assertDeepEqual(r.deltas, [0, 1, 0]);
+      });
+    });
+
+    TestRunner.suite('isWon', t => {
+      t.test('все green — победа', () => {
+        t.assertTrue(isWon(['green', 'green', 'green']));
+      });
+
+      t.test('один не green — не победа', () => {
+        t.assertEqual(isWon(['green', 'orange', 'green']), false);
+      });
+
+      t.test('все red — не победа', () => {
+        t.assertEqual(isWon(['red', 'red', 'red']), false);
+      });
+    });
+
+    TestRunner.suite('generateSecret', t => {
+      for (let i = 0; i < 20; i++) {
+        t.test(`валидная генерация #${i + 1}`, () => {
+          const s = generateSecret();
+          t.assertEqual(s.length, BOX_COUNT);
+          for (const v of s) {
+            t.assertTrue(v >= MIN_DIGIT && v <= MAX_DIGIT, `value ${v} out of range [${MIN_DIGIT}-${MAX_DIGIT}]`);
+          }
+        });
+      }
+
+      t.test('не всегда возвращает одинаковый результат', () => {
+        const results = new Set();
+        for (let i = 0; i < 50; i++) {
+          results.add(JSON.stringify(generateSecret()));
+        }
+        t.assertTrue(results.size > 1, 'генератор должен давать разные последовательности');
+      });
+    });
+
+    TestRunner.suite('checkGuess — граничные значения', t => {
+      t.test('секрет [1,1,1] — guess [1,1,1]', () => {
+        const r = checkGuess([1, 1, 1], [1, 1, 1]);
+        t.assertDeepEqual(r.results, ['green', 'green', 'green']);
+      });
+
+      t.test('секрет [5,5,5] — guess [5,5,5]', () => {
+        const r = checkGuess([5, 5, 5], [5, 5, 5]);
+        t.assertDeepEqual(r.results, ['green', 'green', 'green']);
+      });
+
+      t.test('секрет [1,5,1] — guess [1,1,5]', () => {
+        const r = checkGuess([1, 1, 5], [1, 5, 1]);
+        t.assertDeepEqual(r.results, ['green', 'orange', 'orange']);
+      });
+    });
+
+    TestRunner.suite('checkGuess — подсчёт очков (deltas)', t => {
+      t.test('3 GREEN → +3', () => {
+        const r = checkGuess([2, 4, 1], [2, 4, 1]);
+        t.assertEqual(r.deltas.reduce((a, b) => a + b, 0), 3);
+      });
+
+      t.test('3 RED → -3', () => {
+        const r = checkGuess([3, 3, 3], [1, 2, 4]);
+        t.assertEqual(r.deltas.reduce((a, b) => a + b, 0), -3);
+      });
+
+      t.test('2 GREEN + 1 RED → +1', () => {
+        const r = checkGuess([2, 4, 5], [2, 4, 1]);
+        t.assertEqual(r.deltas.reduce((a, b) => a + b, 0), 1);
+      });
+
+      t.test('1 GREEN + 2 ORANGE → +1', () => {
+        const r = checkGuess([2, 1, 4], [2, 4, 1]);
+        t.assertEqual(r.deltas.reduce((a, b) => a + b, 0), 1);
+      });
+
+      t.test('3 ORANGE → 0', () => {
+        const r = checkGuess([4, 1, 2], [2, 4, 1]);
+        t.assertEqual(r.deltas.reduce((a, b) => a + b, 0), 0);
+      });
+    });
+
+    TestRunner.suite('generateSecret — χ² (хи-квадрат) распределение', t => {
+      const SAMPLES = 600;
+      const bins = [0, 0, 0, 0, 0];
+      for (let i = 0; i < SAMPLES; i++) {
+        const s = generateSecret();
+        for (const v of s) {
+          bins[v - 1]++;
+        }
+      }
+      const expected = SAMPLES * BOX_COUNT / 5;
+      let chi2 = 0;
+      for (const b of bins) {
+        chi2 += (b - expected) ** 2 / expected;
+      }
+      const critical = 9.488; // χ²(0.05, df=4)
+      t.test('χ² < 9.488 (p>0.05, 600 сэмплов)', () => {
+        t.assertTrue(chi2 < critical, `χ² = ${chi2.toFixed(2)} >= ${critical}, распределение может быть неравномерным`);
+      });
+    });
+
+    // ---- run all ----
+    TestRunner.run();
+  </script>
+</body>
+</html>
