@@ -17,5 +17,8 @@ desktop.ini
 .vscode/
 .idea/
 
+# Agent Skills — локальная конфигурация, не входит в репозиторий
+.opencode/
+
 # Node (на будущее)
 node_modules/
