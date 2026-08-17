@@ -3,19 +3,30 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Залипательная угадайка — 3 коробки</title>
+  <title>BoxGuesser — 3 коробки</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
+  <div class="bg-aurora" aria-hidden="true">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+    <div class="grid-overlay"></div>
+  </div>
+
   <div id="app">
-    <header>
-      <h1>Залипательная угадайка</h1>
-      <div class="score-wrap">
-        Счёт: <span id="score">0</span>
+    <header class="anim-in" style="--d: 0s">
+      <h1 class="logo">Box<span>Guesser</span></h1>
+      <div class="score-wrap" role="status" aria-live="polite">
+        <span class="score-label">Счёт</span>
+        <span id="score">0</span>
       </div>
     </header>
 
-    <main>
+    <main class="game-panel anim-in" style="--d: 0.15s">
       <div id="boxes">
         <div class="box" data-index="0">
           <div class="box-inner">
@@ -39,9 +50,9 @@
 
       <form id="guessForm">
         <div class="inputs">
-          <input type="text" class="guess-input" data-index="0" maxlength="1" inputmode="numeric" pattern="[1-5]" />
-          <input type="text" class="guess-input" data-index="1" maxlength="1" inputmode="numeric" pattern="[1-5]" />
-          <input type="text" class="guess-input" data-index="2" maxlength="1" inputmode="numeric" pattern="[1-5]" />
+          <input type="text" class="guess-input" data-index="0" maxlength="1" inputmode="numeric" pattern="[1-5]" aria-label="Цифра для коробки 1" />
+          <input type="text" class="guess-input" data-index="1" maxlength="1" inputmode="numeric" pattern="[1-5]" aria-label="Цифра для коробки 2" />
+          <input type="text" class="guess-input" data-index="2" maxlength="1" inputmode="numeric" pattern="[1-5]" aria-label="Цифра для коробки 3" />
         </div>
         <button type="submit" id="submitBtn" disabled>Открыть коробки</button>
         <button type="button" id="newGameBtn" class="hidden">Новая игра</button>
@@ -67,6 +78,8 @@
       </section>
     </main>
   </div>
+
+  <div id="confetti-root" aria-hidden="true"></div>
 
   <script src="game.js"></script>
 </body>

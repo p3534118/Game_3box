@@ -17,6 +17,15 @@ const Game = (() => {
   const scoreEl = document.getElementById('score');
   const historyList = document.getElementById('historyList');
   const messageEl = document.getElementById('message');
+  const confettiRoot = document.getElementById('confetti-root');
+  const boxesRow = document.getElementById('boxes');
+
+  const prefersReducedMotion = () =>
+    window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  function setStatusAttr(s) {
+    if (document.body) document.body.dataset.status = s;
+  }
 
   function rand(min, max) {
     return Math.floor(Math.random() * (max - min + 1)) + min;
@@ -66,12 +75,145 @@ const Game = (() => {
   }
 
   function updateScore(delta) {
+    const from = score;
     score += delta;
-    scoreEl.textContent = score;
+    animateScore(from, score);
     scoreEl.classList.remove('flash-up', 'flash-down');
     void scoreEl.offsetWidth;
     if (delta > 0) scoreEl.classList.add('flash-up');
     else if (delta < 0) scoreEl.classList.add('flash-down');
+  }
+
+  function animateScore(from, to) {
+    if (from === to || prefersReducedMotion()) {
+      scoreEl.textContent = to;
+      return;
+    }
+    const duration = 420;
+    const start = performance.now();
+    function tick(now) {
+      const p = Math.min((now - start) / duration, 1);
+      const eased = 1 - Math.pow(1 - p, 3);
+      scoreEl.textContent = Math.round(from + (to - from) * eased);
+      if (p < 1) requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+  }
+
+  /* ---------- Effects ---------- */
+
+  function spawnBurst(box, verdict) {
+    if (prefersReducedMotion() || !document.body) return;
+    const palette = {
+      green: ['#22c55e', '#4ade80', '#bbf7d0'],
+      orange: ['#f97316', '#fdba74', '#ffedd5'],
+      red: ['#ef4444', '#fca5a5', '#fecaca'],
+    };
+    const colors = palette[verdict] || palette.green;
+    const rect = box.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+
+    for (let i = 0; i < 14; i++) {
+      const p = document.createElement('div');
+      p.className = 'particle';
+      const angle = Math.random() * Math.PI * 2;
+      const dist = 42 + Math.random() * 68;
+      p.style.setProperty('--tx', Math.cos(angle) * dist + 'px');
+      p.style.setProperty('--ty', Math.sin(angle) * dist + 'px');
+      p.style.left = cx + 'px';
+      p.style.top = cy + 'px';
+      p.style.background = colors[i % colors.length];
+      const size = 4 + Math.random() * 5;
+      p.style.width = size + 'px';
+      p.style.height = size + 'px';
+      document.body.appendChild(p);
+      setTimeout(() => p.remove(), 900);
+    }
+  }
+
+  function spawnConfetti() {
+    if (prefersReducedMotion() || !confettiRoot) return;
+    const colors = ['#ffb800', '#ffd166', '#22c55e', '#f97316', '#38bdf8', '#f472b6'];
+    for (let i = 0; i < 90; i++) {
+      const c = document.createElement('div');
+      c.className = 'confetti';
+      c.style.left = Math.random() * 100 + 'vw';
+      c.style.background = colors[i % colors.length];
+      c.style.animationDelay = (Math.random() * 0.9) + 's';
+      c.style.animationDuration = (2.2 + Math.random() * 1.6) + 's';
+      confettiRoot.appendChild(c);
+      setTimeout(() => c.remove(), 5000);
+    }
+  }
+
+  function playVictoryWave() {
+    if (!boxesRow) return;
+    boxesRow.classList.add('victory');
+    setTimeout(() => boxesRow.classList.remove('victory'), 1200);
+  }
+
+  /* Поражение: красная виньетка, затем коробки падают по очереди */
+  function playDefeatCollapse() {
+    if (!boxesRow) return;
+    showDefeatVignette();
+    const boxes = boxesRow.querySelectorAll('.box');
+    boxes.forEach((box, i) => {
+      setTimeout(() => box.classList.add('collapse'), 350 + i * 220);
+    });
+  }
+
+  function showDefeatVignette() {
+    if (prefersReducedMotion() || !document.body) return;
+    const v = document.createElement('div');
+    v.className = 'defeat-vignette';
+    document.body.appendChild(v);
+    setTimeout(() => v.remove(), 1600);
+  }
+
+  /* Победа: салюты с двух сторон */
+
+  function launchFirework(side) {
+    if (prefersReducedMotion() || !document.body) return;
+    const rocket = document.createElement('div');
+    rocket.className = 'firework-rocket ' + side;
+    const peakVh = 20 + Math.random() * 25; // взрыв на высоте 20–45% экрана
+    rocket.style.setProperty('--peak', peakVh + 'vh');
+    const palette = ['#ffb800', '#22c55e', '#38bdf8', '#f472b6', '#f97316'];
+    const color = palette[Math.floor(Math.random() * palette.length)];
+    rocket.style.setProperty('--fw-color', color);
+    rocket.addEventListener('animationend', () => {
+      const rect = rocket.getBoundingClientRect();
+      rocket.remove();
+      explodeFirework(rect.left + rect.width / 2, rect.top + rect.height / 2, color);
+    });
+    document.body.appendChild(rocket);
+  }
+
+  function explodeFirework(x, y, color) {
+    for (let i = 0; i < 26; i++) {
+      const s = document.createElement('div');
+      s.className = 'firework-spark';
+      const angle = (Math.PI * 2 * i) / 26 + Math.random() * 0.35;
+      const dist = 55 + Math.random() * 95;
+      s.style.setProperty('--tx', Math.cos(angle) * dist + 'px');
+      s.style.setProperty('--ty', (Math.sin(angle) * dist + 26) + 'px'); // лёгкая гравитация
+      s.style.left = x + 'px';
+      s.style.top = y + 'px';
+      s.style.background = color;
+      s.style.color = color;
+      document.body.appendChild(s);
+      setTimeout(() => s.remove(), 1400);
+    }
+  }
+
+  function spawnFireworks() {
+    if (prefersReducedMotion()) return;
+    const volleys = 3;
+    for (let v = 0; v < volleys; v++) {
+      setTimeout(() => launchFirework('left'), v * 650);
+      setTimeout(() => launchFirework('right'), v * 650 + 320);
+    }
   }
 
   function renderBoxes(results, digits) {
@@ -96,6 +238,7 @@ const Game = (() => {
         const box = boxEls[i];
         setTimeout(() => {
           box.classList.add('flipped');
+          spawnBurst(box, results[i]);
           const back = box.querySelector('.box-back');
           back.textContent = digits[i];
           back.className = 'box-back ' + results[i];
@@ -118,7 +261,7 @@ const Game = (() => {
   function closeAllBoxes() {
     for (let i = 0; i < BOX_COUNT; i++) {
       const box = boxEls[i];
-      box.classList.remove('flipped');
+      box.classList.remove('flipped', 'collapse');
       const back = box.querySelector('.box-back');
       back.textContent = '';
       back.className = 'box-back';
@@ -193,6 +336,7 @@ const Game = (() => {
 
     currentGuess = digits;
     status = 'checking';
+    setStatusAttr('checking');
     submitBtn.disabled = true;
     enableInputs(false);
     hideMessage();
@@ -210,16 +354,23 @@ const Game = (() => {
 
         if (isWon(results)) {
           status = 'won';
-          showMessage('win', '🎉 Победа! Вы угадали все числа!');
+          setStatusAttr('won');
+          showMessage('win', 'Победа! Вы угадали все числа!');
+          playVictoryWave();
+          spawnConfetti();
+          spawnFireworks();
           submitBtn.classList.add('hidden');
           newGameBtn.classList.remove('hidden');
         } else if (score <= MAX_SCORE) {
           status = 'lost';
-          showMessage('lose', '💀 Поражение! Счёт достиг -5.', [...secret]);
+          setStatusAttr('lost');
+          showMessage('lose', 'Поражение. Счёт достиг −5.', [...secret]);
+          playDefeatCollapse();
           submitBtn.classList.add('hidden');
           newGameBtn.classList.remove('hidden');
         } else {
           status = 'idle';
+          setStatusAttr('idle');
           enableInputs(true);
           updateSubmitButton();
         }
@@ -236,6 +387,7 @@ const Game = (() => {
 
     if (!submitBtn) return; // skip DOM ops in test env
 
+    setStatusAttr('idle');
     scoreEl.textContent = '0';
     closeAllBoxes();
     hideMessage();
